@@ -106,10 +106,12 @@ const argbToCss = (c) => `rgba(${(c >>> 16) & 255},${(c >>> 8) & 255},${c & 255}
  * Disegna il documento su un canvas. Approssimazione del pennello di Ink: segmenti con estremi
  * arrotondati; per la penna lo spessore segue la pressione come in TomboBrushes.pen (0,3× – 1,7×).
  */
-export function renderTink(canvas, doc, { crop = true, maxHeightRatio = 1.4, background = null } = {}) {
+export function renderTink(canvas, doc, { crop = true, maxHeightRatio = 1.4, background = null, logicalHeight = null } = {}) {
   const cssW = canvas.clientWidth || canvas.width;
-  const { top, bottom } = crop ? contentBounds(doc) : { top: 0, bottom: doc.height };
-  const usedH = crop ? Math.min(Math.max(bottom - top, 120), doc.width * maxHeightRatio) : doc.height;
+  const { top, bottom } = crop ? contentBounds(doc) : { top: 0, bottom: logicalHeight ?? doc.height };
+  // logicalHeight: per le annotazioni su foto l'area è quella della foto (1000 × altezza/larghezza),
+  // non doc.height (che nell'app può includere lo spazio visibile sotto la foto).
+  const usedH = crop ? Math.min(Math.max(bottom - top, 120), doc.width * maxHeightRatio) : (logicalHeight ?? doc.height);
   const scale = cssW / doc.width;
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(cssW * dpr);

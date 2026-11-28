@@ -486,8 +486,9 @@ function imageBlock(n, imgId) {
         await img.decode().catch(() => {});
         const c = h("canvas", { class: "overlay" });
         box.append(c);
-        renderTink(c, await decodeTink(annot), { crop: false });
-        c.style.height = "100%";
+        const doc = await decodeTink(annot);
+        // Stessa scala orizzontale e verticale dell'app (larghezza foto / 1000), senza stiramento.
+        renderTink(c, doc, { crop: false, logicalHeight: doc.width * img.naturalHeight / img.naturalWidth });
       }
     } catch { box.textContent = "Immagine non disponibile"; }
   })();

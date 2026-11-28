@@ -57,3 +57,9 @@ tempo reale via SignalR con merge a tre vie (porting di TextMerge.kt); presenza 
 - Verifica in Chrome: l'add-on gira in HA via Ingress (iframe same-origin), console pulita (gli unici errori
   vengono dall'estensione Bitwarden), Argon2/WebCrypto/DecompressionStream disponibili. Il login nella scheda
   dell'agente non viene fatto dall'agente (master password su servizio reale: la inserisce l'utente).
+
+## 0.1.2 — annotazioni su foto (2026-11-28)
+- Segnalazione utente: la scritta sulla foto non coincideva con l'app. Verifica su dati reali: foto 2048×1536
+  (altezza attesa del foglio 750), foglio `annot-*.tink` salvato con altezza 1362, tratti tra y 206 e 697.
+  Il web impostava l'overlay a `height:100%`, schiacciando 1362 in 750. Ora `renderTink(..., {logicalHeight})`
+  usa 1000 × altezza/larghezza della foto e la stessa scala in verticale; l'overlay non è più stirato.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+- Corretta la sovrapposizione della scrittura a penna sulle foto: il foglio dell'annotazione salvato
+  dall'app può essere più alto della foto (area visibile della tela, es. 1362 contro 750), e il web lo
+  stirava all'altezza dell'immagine schiacciando i tratti. Ora la scala è la stessa dell'app
+  (larghezza foto / 1000 in entrambe le direzioni) e l'eccedenza viene tagliata.
+
 ## 0.1.1
 - Editor a blocchi come nell'app: niente Markdown visibile in modifica. Ogni riga è un campo con il
   proprio stile (titolo, elenco, checklist con casella), disegni/foto/audio restano visualizzati con

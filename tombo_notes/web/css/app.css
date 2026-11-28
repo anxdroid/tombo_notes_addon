@@ -94,7 +94,7 @@ textarea.md { width: 100%; min-height: 50vh; border: 1px solid var(--border); bo
 .media { margin: 10px 0; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); position: relative; }
 .media img { width: 100%; display: block; }
 .media canvas { width: 100%; display: block; }
-.media .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.media .overlay { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
 .media.placeholder { padding: 28px; text-align: center; color: var(--muted); }
 audio { width: 100%; display: block; }
 .audio-box { padding: 8px; }
