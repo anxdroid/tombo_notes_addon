@@ -1,0 +1,40 @@
+# Generato da /run.sh. Accetta solo richieste dall'Ingress di Home Assistant.
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+server {
+    listen 8099 default_server;
+    allow 172.30.32.2;
+    deny all;
+
+    root /var/www/tombo;
+    index index.html;
+    client_max_body_size 110m;
+
+    # La web app: nessun contenuto di terze parti, nessuna cache dei file dell'app (aggiornamenti immediati).
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    # Proxy verso Vaultwarden: transitano solo dati cifrati end-to-end (più i token di sessione).
+    location /vw/ {
+        # Risoluzione DNS a richiesta: l'add-on parte anche se Vaultwarden non è ancora raggiungibile.
+        resolver __RESOLVER__ valid=30s ipv6=off;
+        set $vw_upstream "__VW_URL__";
+        rewrite ^/vw/(.*)$ /$1 break;
+        proxy_pass $vw_upstream;
+        proxy_set_header Host __VW_HOST__;
+        proxy_ssl_server_name on;
+        proxy_ssl_name __VW_HOST__;
+        proxy_ssl_verify __SSL_VERIFY__;
+        proxy_ssl_verify_depth 4;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+}
