@@ -120,6 +120,22 @@ audio { width: 100%; display: block; }
 .menu button:hover { background: var(--surface2); }
 .menu select { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
 
+/* Editor a blocchi */
+.blocks .row { display: flex; gap: 10px; align-items: flex-start; }
+.blocks .row .dot { padding-top: 3px; }
+.blocks .row input[type=checkbox] { width: 18px; height: 18px; margin-top: 6px; flex: none; }
+.blocks .row.done textarea { text-decoration: line-through; color: var(--muted); }
+textarea.bt { flex: 1; border: 0; outline: none; resize: none; overflow: hidden; background: transparent;
+  font: inherit; line-height: 1.5; padding: 3px 0; min-height: 1.6em; }
+textarea.bt:focus { background: var(--surface2); border-radius: 6px; box-shadow: 0 0 0 4px var(--surface2); }
+textarea.bt-h1 { font-size: 26px; font-weight: 700; } textarea.bt-h2 { font-size: 21px; font-weight: 700; }
+textarea.bt-h3 { font-size: 18px; font-weight: 600; }
+.media-row { position: relative; display: block; }
+.media-row .media-actions { position: absolute; top: 18px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.media-row:hover .media-actions, .media-row:focus-within .media-actions { opacity: 1; }
+.media-actions button { border: 0; border-radius: 10px; width: 34px; height: 34px; background: rgba(0,0,0,.55); color: #fff; }
+@media (hover: none) { .media-row .media-actions { opacity: 1; } }
+
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
   .sidebar { position: fixed; inset: 0 30% 0 0; z-index: 5; box-shadow: 2px 0 12px rgba(0,0,0,.2); transform: translateX(-105%); transition: transform .2s; }

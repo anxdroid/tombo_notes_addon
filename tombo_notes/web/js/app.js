@@ -154,13 +154,14 @@ async function onPushEvent(ev) {
 function applyRemoteToEditor(n) {
   const ed = ui.editor;
   if (ed.mode === "edit" && ed.dirty) {
-    const r = MD.merge3(ed.base, ed.textarea.value, n.content);
-    ed.textarea.value = r.text; ed.base = n.content; ed.note = n;
+    const r = MD.merge3(ed.base, editorContent(), n.content);
+    setEditorContent(r.text); ed.base = n.content; ed.note = n;
+    renderEditorBody();
     toast(r.conflicts ? `Modifiche contemporanee unite (${r.conflicts} conflitti: righe duplicate da controllare)` : "Nota aggiornata da un altro dispositivo");
     scheduleSave();
   } else {
     ed.note = n; ed.base = n.content;
-    if (ed.mode === "edit") ed.textarea.value = n.content;
+    if (ed.mode === "edit") setEditorContent(n.content);
     ed.titleInput.value = n.title;
     renderEditorBody();
     toast("Nota aggiornata da un altro dispositivo");
@@ -413,19 +414,17 @@ function renderEditorBody() {
   const ed = ui.editor;
   if (!ed) return;
   const n = ed.note;
-  const content = ed.mode === "edit" && ed.textarea ? ed.textarea.value : n.content;
   const children = [ed.titleInput, h("div", { class: "meta-line" }, metaLine())];
   if (ed.mode === "edit") {
-    ed.textarea = h("textarea", { class: "md", value: content, oninput: () => markDirty(), placeholder: "Scrivi qui… (Markdown: # titolo, - elenco, - [ ] checklist, **grassetto**)" });
-    ed.preview = h("div", { class: "doc" });
-    children.push(toolbar(), ed.textarea, h("div", { class: "meta-line", style: "margin-top:16px" }, "Anteprima"), ed.preview);
-    ed.textarea.addEventListener("input", () => renderDoc(ed.preview, ed.textarea.value));
-    renderDoc(ed.preview, content);
+    if (!ed.blocks) setEditorContent(n.content);
+    ed.blocksEl = h("div", { class: "doc blocks" });
+    children.push(toolbar(), ed.blocksEl);
+    renderBlocks();
   } else {
-    ed.textarea = null;
+    ed.blocks = null;
     const doc = h("div", { class: "doc" });
     children.push(doc);
-    renderDoc(doc, content, true);
+    renderDoc(doc, n.content, true);
   }
   const files = n.attachments.filter((a) => !isReserved(a.fileName));
   if (files.length) children.push(h("div", { class: "attachments" }, h("strong", {}, "Allegati"), h("div", {},
@@ -514,36 +513,151 @@ const sniffAudio = (b) => (b[0] === 0x1a && b[1] === 0x45 ? "audio/webm" : "audi
 // Modifica: toolbar, salvataggio, media
 // ------------------------------------------------------------------------------------------
 function toolbar() {
-  const ta = () => ui.editor.textarea;
-  const lineOp = (fn) => () => {
-    const t = ta(); const s = t.selectionStart;
-    const start = t.value.lastIndexOf("\n", s - 1) + 1;
-    let end = t.value.indexOf("\n", s); if (end < 0) end = t.value.length;
-    const line = t.value.slice(start, end);
-    const nl = fn(line);
-    t.setRangeText(nl, start, end, "end"); t.focus(); t.dispatchEvent(new Event("input"));
+  const kindOp = (fn) => () => {
+    const ed = ui.editor; const i = ed.focusIdx ?? ed.blocks.length - 1; const b = ed.blocks[i];
+    if (!b || !("text" in b)) return;
+    ed.blocks[i] = { ...b, kind: fn(b.kind), checked: false };
+    markDirty(); renderBlocks(i);
   };
   const wrap = (m) => () => {
-    const t = ta(); const [s, e] = [t.selectionStart, t.selectionEnd];
-    const sel = t.value.slice(s, e);
-    t.setRangeText(m + sel + m, s, e, "select");
-    if (!sel) t.setSelectionRange(s + m.length, s + m.length);
-    t.focus(); t.dispatchEvent(new Event("input"));
+    const ed = ui.editor; const i = ed.focusIdx; const ta = ed.blocksEl?.querySelector(`[data-i="${i}"] textarea`);
+    if (!ta) return;
+    const [s0, e0] = [ta.selectionStart, ta.selectionEnd];
+    const sel = ta.value.slice(s0, e0);
+    const unwrap = sel.length > 2 * m.length && sel.startsWith(m) && sel.endsWith(m);
+    ta.setRangeText(unwrap ? sel.slice(m.length, -m.length) : m + sel + m, s0, e0, "select");
+    if (!sel) ta.setSelectionRange(s0 + m.length, s0 + m.length);
+    ta.focus(); ta.dispatchEvent(new Event("input"));
   };
-  const heading = lineOp((l) => (l.startsWith("### ") ? l.slice(4) : l.startsWith("## ") ? "### " + l.slice(3) : l.startsWith("# ") ? "## " + l.slice(2) : "# " + l));
-  const bullet = lineOp((l) => (l.startsWith("- ") && !/^- \[[ xX]] /.test(l) ? l.slice(2) : "- " + l.replace(/^- \[[ xX]] /, "")));
-  const check = lineOp((l) => (/^- \[[ xX]] /.test(l) ? l.replace(/^- \[[ xX]] /, "") : "- [ ] " + l.replace(/^- /, "")));
   const recBtn = h("button", { title: "Registra nota audio", onclick: () => toggleRecording(recBtn) }, "🎤");
-  return h("div", { class: "toolbar" },
-    h("button", { title: "Titolo", onclick: heading }, "H"),
+  const keep = (e) => e.preventDefault(); // i pulsanti non rubano il focus alla riga
+  const bar = h("div", { class: "toolbar" },
+    h("button", { title: "Titolo (H1 → H2 → H3 → testo)", onclick: kindOp((k) => ({ h1: "h2", h2: "h3", h3: "p" }[k] || "h1")) }, "H"),
     h("button", { title: "Grassetto", onclick: wrap("**") }, "B"),
     h("button", { title: "Corsivo", onclick: wrap("*"), style: "font-style:italic" }, "I"),
     h("button", { title: "Barrato", onclick: wrap("~~"), style: "text-decoration:line-through" }, "S"),
-    h("button", { title: "Elenco puntato", onclick: bullet }, "•"),
-    h("button", { title: "Checklist", onclick: check }, "☑"),
+    h("button", { title: "Elenco puntato", onclick: kindOp((k) => (k === "bullet" ? "p" : "bullet")) }, "•"),
+    h("button", { title: "Checklist", onclick: kindOp((k) => (k === "check" ? "p" : "check")) }, "☑"),
     h("button", { title: "Inserisci immagine", onclick: () => pickFile("image/*", insertImage) }, "🖼"),
     recBtn,
     h("button", { title: "Allega file", onclick: () => pickFile("*/*", attachFile) }, "📎"));
+  bar.querySelectorAll("button").forEach((b) => b.addEventListener("mousedown", keep));
+  return bar;
+}
+
+// ------------------------------------------------------------------------------------------
+// Editor a blocchi (come l'app): niente Markdown visibile, i media restano media
+// ------------------------------------------------------------------------------------------
+let keySeq = 1;
+const withKey = (b) => ({ ...b, key: keySeq++ });
+const isText = (b) => b && "text" in b;
+
+function editorContent() {
+  const ed = ui.editor;
+  return ed?.blocks ? MD.serialize(ed.blocks) : ed?.note.content ?? "";
+}
+
+/** Imposta il contenuto riusando le chiavi dei blocchi invariati (il focus non salta). */
+function setEditorContent(text) {
+  const ed = ui.editor;
+  const pool = [...(ed.blocks || [])];
+  const fresh = MD.parse(text);
+  ed.blocks = (fresh.length ? fresh : [{ kind: "p", text: "" }]).map((nb) => {
+    const i = pool.findIndex((ob) => MD.serializeBlock(ob) === MD.serializeBlock(nb));
+    return i >= 0 ? pool.splice(i, 1)[0] : withKey(nb);
+  });
+}
+
+function autosize(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; }
+
+function renderBlocks(focusIdx, caret) {
+  const ed = ui.editor;
+  if (!ed?.blocksEl) return;
+  if (!ed.blocks.length) ed.blocks.push(withKey({ kind: "p", text: "" }));
+  ed.blocksEl.replaceChildren(...ed.blocks.map((b, i) => blockRow(b, i)));
+  ed.blocksEl.querySelectorAll("textarea").forEach(autosize);
+  const fi = focusIdx ?? ed.focusIdx;
+  if (fi != null) {
+    const ta = ed.blocksEl.querySelector(`[data-i="${fi}"] textarea`);
+    if (ta) { ta.focus(); const c = caret ?? ta.value.length; ta.setSelectionRange(c, c); }
+  }
+}
+
+function blockRow(b, i) {
+  const ed = ui.editor;
+  const n = ed.note;
+  if (!isText(b)) {
+    const media = b.kind === "img" ? imageBlock(n, b.id) : b.kind === "audio" ? audioBlock(n, b.id) : inkBlock(n, b.id);
+    const move = (d) => () => {
+      const j = i + d; if (j < 0 || j >= ed.blocks.length) return;
+      [ed.blocks[i], ed.blocks[j]] = [ed.blocks[j], ed.blocks[i]]; markDirty(); renderBlocks();
+    };
+    return h("div", { class: "row media-row", "data-i": i }, media,
+      h("div", { class: "media-actions" },
+        h("button", { title: "Sposta su", onclick: move(-1) }, "↑"),
+        h("button", { title: "Sposta giù", onclick: move(1) }, "↓"),
+        h("button", { title: "Elimina", onclick: () => { ed.blocks.splice(i, 1); markDirty(); renderBlocks(Math.max(0, i - 1)); } }, "🗑")));
+  }
+  const ta = h("textarea", { class: `bt bt-${b.kind}`, rows: 1, value: b.text, spellcheck: "true",
+    placeholder: i === 0 && ed.blocks.length === 1 ? "Scrivi qui…" : "",
+    onfocus: () => { ed.focusIdx = i; },
+    oninput: () => {
+      if (ta.value.includes("\n")) { // incolla di più righe: ogni riga diventa un blocco
+        const lines = ta.value.split("\n");
+        b.text = lines[0];
+        ed.blocks.splice(i + 1, 0, ...lines.slice(1).map((l) => withKey(MD.parseLine(l))));
+        markDirty(); return renderBlocks(i + lines.length - 1);
+      }
+      b.text = ta.value; autosize(ta); markDirty();
+    },
+    onkeydown: (e) => onBlockKey(e, i, ta) });
+  const prefix = b.kind === "check"
+    ? h("input", { type: "checkbox", checked: b.checked, onchange: (e) => { b.checked = e.target.checked; markDirty(); renderBlocks(i); } })
+    : b.kind === "bullet" ? h("span", { class: "dot" }, "•") : null;
+  return h("div", { class: `row row-${b.kind}${b.kind === "check" && b.checked ? " done" : ""}`, "data-i": i }, prefix, ta);
+}
+
+function inkBlock(n, id) {
+  const c = h("canvas");
+  if (n.id) queueMicrotask(() => drawInkInto(c, n, id));
+  return h("div", { class: "media" }, c);
+}
+
+/** Invio: nuova riga (continua elenco/checklist; su voce vuota esce dall'elenco). */
+function splitAt(i, pos, fullText) {
+  const ed = ui.editor; const b = ed.blocks[i];
+  const before = fullText.slice(0, pos), after = fullText.slice(pos);
+  if ((b.kind === "bullet" || b.kind === "check") && !before && !after) {
+    ed.blocks[i] = { ...b, kind: "p", checked: false }; markDirty(); return renderBlocks(i, 0);
+  }
+  b.text = before;
+  const kind = b.kind === "bullet" || b.kind === "check" ? b.kind : "p";
+  ed.blocks.splice(i + 1, 0, withKey({ kind, text: after, checked: false }));
+  markDirty(); renderBlocks(i + 1, 0);
+}
+
+function onBlockKey(e, i, ta) {
+  const ed = ui.editor; const b = ed.blocks[i];
+  const atStart = ta.selectionStart === 0 && ta.selectionEnd === 0;
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault(); splitAt(i, ta.selectionStart, ta.value);
+  } else if (e.key === "Backspace" && atStart) {
+    if (b.kind !== "p") { e.preventDefault(); ed.blocks[i] = { ...b, kind: "p", checked: false }; markDirty(); return renderBlocks(i, 0); }
+    const prev = ed.blocks[i - 1];
+    if (isText(prev)) {
+      e.preventDefault(); const caret = prev.text.length;
+      prev.text += b.text; ed.blocks.splice(i, 1); markDirty(); renderBlocks(i - 1, caret);
+    } else if (prev && !b.text) { e.preventDefault(); ed.blocks.splice(i, 1); markDirty(); renderBlocks(Math.max(0, i - 2)); }
+  } else if (e.key === "ArrowUp" && !ta.value.slice(0, ta.selectionStart).includes("\n") && ta.selectionStart === 0) {
+    const j = findText(i, -1); if (j != null) { e.preventDefault(); renderFocus(j); }
+  } else if (e.key === "ArrowDown" && ta.selectionStart === ta.value.length) {
+    const j = findText(i, 1); if (j != null) { e.preventDefault(); renderFocus(j, 0); }
+  }
+}
+function findText(i, d) { const bl = ui.editor.blocks; for (let j = i + d; j >= 0 && j < bl.length; j += d) if (isText(bl[j])) return j; return null; }
+function renderFocus(j, caret) {
+  const ta = ui.editor.blocksEl.querySelector(`[data-i="${j}"] textarea`);
+  if (ta) { ta.focus(); const c = caret ?? ta.value.length; ta.setSelectionRange(c, c); }
 }
 
 function markDirty(saveSoon = false) {
@@ -562,7 +676,7 @@ async function saveNow() {
   const ed = ui.editor;
   if (!ed || !ed.dirty) return ed?.note;
   const n = ed.note;
-  const content = ed.textarea ? ed.textarea.value : n.content;
+  const content = editorContent();
   const draft = { id: n.id, title: ed.titleInput.value, content, folderId: n.folderId, organizationId: n.organizationId,
     collectionIds: n.collectionIds, favorite: n.favorite, locked: n.locked };
   if (!n.id && !draft.title.trim() && !content.trim()) return null;
@@ -578,7 +692,7 @@ async function saveNow() {
       const server = await refreshNote(n.id);
       const r = MD.merge3(ed.base, content, server.content);
       ed.note = server; ed.base = server.content;
-      if (ed.textarea) ed.textarea.value = r.text; else server.content = r.text;
+      if (ed.blocks) { setEditorContent(r.text); renderEditorBody(); } else server.content = r.text;
       ed.dirty = true; toast("Unite le modifiche fatte altrove"); return saveNow();
     }
     ed.dirty = true;
@@ -590,18 +704,23 @@ async function saveNow() {
 /** Le operazioni sugli allegati richiedono una nota già salvata sul server. */
 async function ensureSaved() {
   const ed = ui.editor;
-  if (!ed.note.id) { ed.dirty = true; if (!ed.titleInput.value.trim() && !(ed.textarea?.value || "").trim()) ed.titleInput.value = "Nota"; }
+  if (!ed.note.id) { ed.dirty = true; if (!ed.titleInput.value.trim() && !editorContent().trim()) ed.titleInput.value = "Nota"; }
   return ed.dirty || !ed.note.id ? saveNow() : ed.note;
 }
 
+/** Inserisce un blocco (es. [[img:..]]) sotto la riga corrente, più una riga vuota per continuare. */
 function insertLine(line) {
-  const t = ui.editor.textarea;
-  const s = t.selectionStart;
-  const before = t.value.slice(0, s), after = t.value.slice(s);
-  const pre = before && !before.endsWith("\n") ? "\n" : "";
-  const post = after.startsWith("\n") ? "" : "\n";
-  t.setRangeText(pre + line + post, s, s, "end");
-  t.dispatchEvent(new Event("input"));
+  const ed = ui.editor;
+  if (!ed.blocks) setEditorContent(ed.note.content);
+  const at = Math.min((ed.focusIdx ?? ed.blocks.length - 1) + 1, ed.blocks.length);
+  const cur = ed.blocks[at - 1];
+  const replaceEmpty = cur && cur.kind === "p" && !cur.text;
+  const nb = withKey(MD.parseLine(line));
+  if (replaceEmpty) ed.blocks.splice(at - 1, 1, nb); else ed.blocks.splice(at, 0, nb);
+  const idx = ed.blocks.indexOf(nb);
+  if (!ed.blocks[idx + 1] || ed.blocks[idx + 1].kind !== "p") ed.blocks.splice(idx + 1, 0, withKey({ kind: "p", text: "" }));
+  ed.focusIdx = idx + 1;
+  markDirty();
 }
 
 function pickFile(accept, cb) {
@@ -617,7 +736,7 @@ async function insertImage(file) {
     insertLine(`[[img:${id}]]`);
     await saveNow();
     ui.editor.note = await putAttachment(ui.editor.note || note, MD.imgFile(id), bytes);
-    renderDoc(ui.editor.preview, ui.editor.textarea.value);
+    renderBlocks();
     toast("Immagine inserita");
   } catch (e) { toast(e.message || "Impossibile inserire l'immagine"); }
 }
@@ -666,7 +785,7 @@ async function toggleRecording(btn) {
         insertLine(`[[audio:${id}]]`);
         await saveNow();
         ui.editor.note = await putAttachment(ui.editor.note, MD.audioFile(id), bytes);
-        renderDoc(ui.editor.preview, ui.editor.textarea.value);
+        renderBlocks();
         toast("Nota audio inserita");
       } catch (e) { toast(e.message); }
     };
@@ -707,7 +826,7 @@ async function openTimeMachine() {
           await recordVersion(ed.note, "before-restore");
           for (const [inkId, bytes] of versionInks(file, v)) ed.note = await putAttachment(ed.note, `${inkId}.tink`, bytes);
           ed.titleInput.value = v.title; ed.note.content = v.content;
-          if (ed.textarea) ed.textarea.value = v.content;
+          if (ed.blocks) setEditorContent(v.content);
           ed.dirty = true; await saveNow(); ed.editedSession = true;
           close(); renderEditorBody(); toast("Versione ripristinata");
         } catch (e) { toast(e.message); }

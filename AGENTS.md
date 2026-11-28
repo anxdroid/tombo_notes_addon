@@ -44,3 +44,16 @@ tempo reale via SignalR con merge a tre vie (porting di TextMerge.kt); presenza 
 ## Prossimi passi
 - Disegno da web (Pointer Events con pressione → encoder `.tink`: gzip + protobuf, il formato è noto).
 - Pubblicazione della propria presenza; condivisione (organizzazioni/inviti); gestione cartelle (rinomina).
+
+## 0.1.1 — editor a blocchi (2026-11-28)
+- Segnalazione dell'utente (prova su Chrome dentro HA): in "Modifica" compariva una textarea con il Markdown
+  grezzo, comprese le righe `[[ink:…]]`/`[[img:…]]`/`[[audio:…]]` ("non è bellissimo").
+- Sostituita con un editor a blocchi come `NoteBlocks` dell'app: `ed.blocks` (con chiave stabile), una
+  textarea auto-dimensionata per riga di testo, prefisso casella/pallino, stile per H1–H3; i blocchi media
+  vengono renderizzati (disegno, foto con annotazione, audio) con azioni ↑ ↓ 🗑. Toolbar sul blocco corrente
+  (i pulsanti non rubano il focus); immagini e audio inseriti sotto la riga corrente.
+  `editorContent()`/`setEditorContent()` serializzano e riparsano (riusando le chiavi dei blocchi invariati)
+  per salvataggio, merge in tempo reale e ripristino dalla time machine.
+- Verifica in Chrome: l'add-on gira in HA via Ingress (iframe same-origin), console pulita (gli unici errori
+  vengono dall'estensione Bitwarden), Argon2/WebCrypto/DecompressionStream disponibili. Il login nella scheda
+  dell'agente non viene fatto dall'agente (master password su servizio reale: la inserisce l'utente).

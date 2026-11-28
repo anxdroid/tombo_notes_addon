@@ -1,5 +1,5 @@
 name: Tombo Notes
-version: "0.1.0"
+version: "0.1.1"
 slug: tombo_notes
 description: Note cifrate end-to-end su Vaultwarden (versione web dell'app Tombo Notes)
 url: https://github.com/anxdroid/tombo_notes_addon
