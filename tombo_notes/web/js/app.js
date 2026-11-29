@@ -21,7 +21,7 @@ function h(tag, attrs = {}, ...children) {
     else if (k === "checked") el.checked = !!v;
     else el.setAttribute(k, v === true ? "" : v);
   }
-  for (const c of children.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
 }
 const $app = document.getElementById("app");
@@ -230,7 +230,7 @@ function renderSidebar() {
   }, icon, " ", label, count != null ? h("span", { class: "count" }, count) : null);
   const L = live();
   const tree = (node, depth, mk) => [...node.children.values()].map((c) => [
-    h("div", { style: `padding-left:${depth * 14}px` }, mk(c)), tree(c, depth + 1, mk)]);
+    h("div", { style: `padding-left:${depth * 14}px` }, mk(c)), tree(c, depth + 1, mk)]).flat(Infinity);
   const folderTree = buildTree(vault.folders, (x) => x.path);
   $app.querySelector(".sidebar") && mainEls.sidebar.replaceChildren(
     h("h2", {}, h("img", { src: "icon.png", alt: "" }), "Tombo Notes"),
@@ -241,10 +241,10 @@ function renderSidebar() {
     item("Condivise", "👥", { type: "shared" }, L.filter((n) => n.organizationId).length),
     h("div", { class: "nav-section" }, "Cartelle", h("button", { class: "icon-btn", title: "Nuova cartella", onclick: newFolder }, "＋")),
     item("Senza cartella", "📂", { type: "unfiled" }, L.filter((n) => !n.folderId && !n.organizationId).length),
-    tree(folderTree, 0, (c) => item(c.seg, "📁", { type: "folder", path: c.path })),
-    ...vault.orgs.map((o) => [
+    ...tree(folderTree, 0, (c) => item(c.seg, "📁", { type: "folder", path: c.path })),
+    ...vault.orgs.flatMap((o) => [
       h("div", { class: "nav-section" }, "🏢 " + o.name),
-      tree(buildTree(vault.collections.filter((c) => c.organizationId === o.id), (c) => c.path), 0,
+      ...tree(buildTree(vault.collections.filter((c) => c.organizationId === o.id), (c) => c.path), 0,
         (c) => item(c.seg, "🗂", { type: "collection", orgId: o.id, path: c.path, id: c.item?.id })),
     ]),
     h("div", { class: "nav-section" }, ""),

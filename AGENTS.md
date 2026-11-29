@@ -81,3 +81,5 @@ tempo reale via SignalR con merge a tre vie (porting di TextMerge.kt); presenza 
   locale di prova non era raggiungibile da Chrome.
 
 - 2026-11-29 — Sblocco: `autocomplete="current-password"` sul campo della master password (il login lo aveva già).
+
+- 2026-11-29 — v0.2.1: la barra laterale mostrava `[object HTMLDivElement],` sotto "Cartelle" perché l'albero (array annidati) veniva passato a `replaceChildren`, che converte in stringa. Ora `tree()` restituisce un array piatto, usato con spread, e `h()` appiattisce in profondità.
