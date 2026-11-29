@@ -69,6 +69,8 @@ export async function snapshot(note, readAttachment) {
         if (bytes) out.push({ kind: "picture", src: await photoDataUrl(bytes, annot) });
       } else if (b.kind === "audio") {
         out.push({ kind: "p", text: "🎤 Nota audio" });
+      } else if (b.kind === "geo") {
+        out.push({ kind: "p", text: `📍 ${b.label || "Posizione"} (${b.lat.toFixed(5)}, ${b.lon.toFixed(5)})` });
       } else out.push(b);
     } catch { /* media non disponibile: saltato */ }
   }

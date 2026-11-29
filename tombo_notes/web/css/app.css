@@ -184,3 +184,6 @@ textarea.bt-h3 { font-size: 18px; font-weight: 600; }
 .p-bar button:hover { background: #3a3a3a; }
 .p-bar .p-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-overlay:fullscreen .p-bar { display: none; }
+
+.place-cap { padding: 8px 12px; }
+.place .map img { max-width: none; width: 256px; }

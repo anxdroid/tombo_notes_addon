@@ -4,6 +4,10 @@
 export const INK = /^\[\[ink:([A-Za-z0-9-]+)]]$/;
 export const IMG = /^\[\[img:([A-Za-z0-9-]+)]]$/;
 export const AUDIO = /^\[\[audio:([A-Za-z0-9-]+)]]$/;
+/** Posizione: [[geo:lat,lon]] oppure [[geo:lat,lon|etichetta]] (mappa con puntatore). */
+export const GEO = /^\[\[geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:\|([^\]]*))?]]$/;
+export const geoMarkup = (lat, lon, label = "") =>
+  `[[geo:${lat.toFixed(6)},${lon.toFixed(6)}${label.replace(/[\[\]|\n]+/g, " ").trim() ? "|" + label.replace(/[\[\]|\n]+/g, " ").trim() : ""}]]`;
 const CHECK = /^- \[([ xX])] (.*)$/;
 
 export const inkFile = (id) => `${id}.tink`;
@@ -17,6 +21,7 @@ export function parseLine(line) {
   if ((m = INK.exec(t))) return { kind: "ink", id: m[1] };
   if ((m = IMG.exec(t))) return { kind: "img", id: m[1] };
   if ((m = AUDIO.exec(t))) return { kind: "audio", id: m[1] };
+  if ((m = GEO.exec(t))) return { kind: "geo", lat: parseFloat(m[1]), lon: parseFloat(m[2]), label: m[3] || "" };
   if ((m = CHECK.exec(line))) return { kind: "check", checked: m[1] !== " ", text: m[2] };
   if (line.startsWith("### ")) return { kind: "h3", text: line.slice(4) };
   if (line.startsWith("## ")) return { kind: "h2", text: line.slice(3) };
@@ -32,6 +37,7 @@ export function serializeBlock(b) {
     case "ink": return `[[ink:${b.id}]]`;
     case "img": return `[[img:${b.id}]]`;
     case "audio": return `[[audio:${b.id}]]`;
+    case "geo": return geoMarkup(b.lat, b.lon, b.label);
     case "check": return `${b.checked ? "- [x] " : "- [ ] "}${b.text}`;
     case "h1": return "# " + b.text;
     case "h2": return "## " + b.text;
@@ -46,7 +52,7 @@ export const serialize = (blocks) => blocks.map(serializeBlock).join("\n");
 export function preview(md, max = 220) {
   return parse(md).map((b) => {
     switch (b.kind) {
-      case "ink": return "✎"; case "img": return "🖼"; case "audio": return "🎤";
+      case "ink": return "✎"; case "img": return "🖼"; case "audio": return "🎤"; case "geo": return "📍";
       case "check": return (b.checked ? "☑ " : "☐ ") + b.text;
       case "bullet": return "• " + b.text;
       default: return b.text;

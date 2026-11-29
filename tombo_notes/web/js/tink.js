@@ -51,7 +51,7 @@ async function decodeInputs(blob) {
   return x.map((xi, i) => ({ x: xi, y: y[i], p: p ? p[i] : 1 }));
 }
 
-/** Decodifica un .tink (v1 o v2) → {width, height, strokes:[{kind,color,size,dx,dy,points}], images:[...]} */
+/** Decodifica un .tink (v1, v2 o v3 con icone audio/posizione) → {width, height, strokes:[{kind,color,size,dx,dy,points}], images:[...]} */
 export async function decodeTink(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -83,8 +83,16 @@ export async function decodeTink(bytes) {
       const jl = dv.getInt32(o); o += 4;
       const jpeg = b.slice(o, o + jl); o += jl;
       const f = () => { const v = dv.getFloat32(o); o += 4; return v; };
-      const img = { id, cx: f(), cy: f(), w: f(), h: f(), rotation: f() };
-      img.bitmap = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
+      const img = { id, cx: f(), cy: f(), w: f(), h: f(), rotation: f(), kind: 0 };
+      if (version >= 3) { // icone: 1 = audio (clip m4a incorporata), 2 = posizione
+        img.kind = b[o++];
+        img.lat = dv.getFloat64(o); o += 8;
+        img.lon = dv.getFloat64(o); o += 8;
+        const ll = dv.getUint16(o); o += 2;
+        img.label = new TextDecoder().decode(b.subarray(o, o + ll)); o += ll;
+      }
+      if (img.kind === 1) img.audio = jpeg;
+      else if (img.kind === 0) img.bitmap = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
       images.push(img);
     }
   }
@@ -123,7 +131,8 @@ export function renderTink(canvas, doc, { crop = true, maxHeightRatio = 1.4, bac
   if (background) g.drawImage(background, 0, 0, doc.width, doc.width * background.height / background.width);
   for (const im of doc.images) {
     g.save(); g.translate(im.cx, im.cy); g.rotate(im.rotation * Math.PI / 180);
-    g.drawImage(im.bitmap, -im.w / 2, -im.h / 2, im.w, im.h); g.restore();
+    if (im.kind) drawMarkerIcon(g, im); else g.drawImage(im.bitmap, -im.w / 2, -im.h / 2, im.w, im.h);
+    g.restore();
   }
   g.lineCap = "round"; g.lineJoin = "round";
   for (const s of doc.strokes) {
@@ -144,4 +153,33 @@ export function renderTink(canvas, doc, { crop = true, maxHeightRatio = 1.4, bac
       g.beginPath(); g.moveTo(pts[i - 1].x + s.dx, pts[i - 1].y + s.dy); g.lineTo(pts[i].x + s.dx, pts[i].y + s.dy); g.stroke();
     }
   }
+  return { top, scale };
+}
+
+/** Icona tonda di un elemento senza aspetto proprio: blu con "play" per l'audio, rossa con puntatore per la posizione. */
+function drawMarkerIcon(g, im) {
+  const r = Math.min(im.w, im.h) / 2, k = r / 96;
+  g.fillStyle = im.kind === 1 ? "#1e88e5" : "#e53935";
+  g.beginPath(); g.arc(0, 0, r - 2 * k, 0, 2 * Math.PI); g.fill();
+  g.lineWidth = 4 * k; g.strokeStyle = "#fff"; g.stroke();
+  g.fillStyle = "#fff"; g.beginPath();
+  if (im.kind === 1) { g.moveTo(-24 * k, -40 * k); g.lineTo(44 * k, 0); g.lineTo(-24 * k, 40 * k); }
+  else {
+    g.moveTo(0, 52 * k); g.bezierCurveTo(-12 * k, 30 * k, -40 * k, 6 * k, -40 * k, -20 * k);
+    g.arc(0, -20 * k, 40 * k, Math.PI, 0); g.bezierCurveTo(40 * k, 6 * k, 12 * k, 30 * k, 0, 52 * k);
+  }
+  g.closePath(); g.fill();
+  if (im.kind === 2) { g.fillStyle = "#e53935"; g.beginPath(); g.arc(0, -20 * k, 14 * k, 0, 2 * Math.PI); g.fill(); }
+}
+
+/** Icona audio/posizione sotto il punto (x, y) del foglio (l'ultima disegnata vince), oppure null. */
+export function markerAt(doc, x, y) {
+  for (let i = doc.images.length - 1; i >= 0; i--) {
+    const im = doc.images[i];
+    if (!im.kind) continue;
+    const a = (-im.rotation * Math.PI) / 180, dx = x - im.cx, dy = y - im.cy;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= im.w / 2 && Math.abs(ly) <= im.h / 2) return im;
+  }
+  return null;
 }

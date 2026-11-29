@@ -2,7 +2,8 @@
 import { vault, onChange, login, sync, lock, saveNote, trash, restore, deleteForever, createFolder,
   readAttachment, putAttachment, refreshNote, verifyPassword, HISTORY_FILE } from "./vault.js";
 import * as MD from "./markdown.js";
-import { decodeTink, renderTink } from "./tink.js";
+import { decodeTink, renderTink, markerAt } from "./tink.js";
+import { mapView, formatCoords, osmLink } from "./map.js";
 import { connectPush } from "./push.js";
 import { loadHistory, recordVersion, versionInks } from "./history.js";
 import { snapshot, printNote, present } from "./present.js";
@@ -322,8 +323,73 @@ async function drawInkInto(canvas, note, inkId, opts = {}) {
   try {
     const bytes = await readAttachment(note, MD.inkFile(inkId));
     if (!bytes || !canvas.isConnected) return;
-    renderTink(canvas, await decodeTink(bytes), opts);
+    const doc = await decodeTink(bytes);
+    const { top, scale } = renderTink(canvas, doc, opts);
+    // Icone audio/posizione: al clic parte l'audio o si apre la mappa in una finestra.
+    if (doc.images.some((im) => im.kind)) {
+      const hit = (e) => {
+        const r = canvas.getBoundingClientRect();
+        return markerAt(doc, (e.clientX - r.left) / scale, (e.clientY - r.top) / scale + top);
+      };
+      canvas.addEventListener("mousemove", (e) => { canvas.style.cursor = hit(e) ? "pointer" : ""; });
+      canvas.addEventListener("click", (e) => { const m = hit(e); if (m) { e.stopPropagation(); openMarker(m); } });
+    }
   } catch { canvas.remove(); }
+}
+
+/** Azione di un'icona del foglio: audio → finestra con il lettore, posizione → mappa grande. */
+function openMarker(m) {
+  if (m.kind === 2) return showPlace(m.lat, m.lon, m.label);
+  const url = URL.createObjectURL(new Blob([m.audio], { type: sniffAudio(m.audio) }));
+  const audio = h("audio", { controls: true, autoplay: true, src: url, style: "width:100%" });
+  const close = modal("Nota audio", audio, [h("button", { class: "btn", onclick: () => close() }, "Chiudi")]);
+  audio.addEventListener("ended", () => URL.revokeObjectURL(url));
+}
+
+/** Finestra con la mappa grande (trascinamento, rotella/pulsanti per lo zoom) e il puntatore. */
+function showPlace(lat, lon, label) {
+  const link = h("a", { href: osmLink(lat, lon), target: "_blank", rel: "noopener noreferrer" }, "Apri su OpenStreetMap");
+  const body = h("div", {}, mapView(lat, lon, { interactive: true, height: Math.round(window.innerHeight * 0.55) }),
+    h("div", { class: "muted", style: "margin-top:6px" }, formatCoords(lat, lon), " · ", link));
+  const close = modal(label || "Posizione", body, [h("button", { class: "btn", onclick: () => close() }, "Chiudi")]);
+}
+
+/** Posizione nel testo: mappa in anteprima col puntatore, clic = mappa grande. */
+function placeBlock(b) {
+  const map = mapView(b.lat, b.lon, { height: 180 });
+  const box = h("div", { class: "media place", style: "cursor:pointer" }, map,
+    h("div", { class: "place-cap" }, h("strong", {}, b.label || "Posizione"), " ", h("span", { class: "muted" }, formatCoords(b.lat, b.lon))));
+  box.addEventListener("click", () => showPlace(b.lat, b.lon, b.label));
+  return box;
+}
+
+/** Aggiunge la posizione corrente (GPS del browser); se non disponibile chiede le coordinate a mano. */
+function insertPlace() {
+  const put = async (lat, lon) => {
+    try {
+      await ensureSaved();
+      insertLine(MD.geoMarkup(lat, lon));
+      await saveNow();
+      renderBlocks();
+      toast("Posizione inserita");
+    } catch (e) { toast(e.message || "Impossibile inserire la posizione"); }
+  };
+  const manual = (why) => {
+    const input = h("input", { placeholder: "45.4642, 9.1900", style: "width:100%;padding:10px;border-radius:10px;border:1px solid var(--border)" });
+    const close = modal("Posizione", h("div", {}, h("p", { class: "muted" }, why), input), [
+      h("button", { class: "btn ghost", onclick: () => close() }, "Annulla"),
+      h("button", { class: "btn", onclick: () => {
+        const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(input.value);
+        if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) return toast("Scrivi latitudine e longitudine, es. 45.4642, 9.19");
+        close(); put(+m[1], +m[2]);
+      } }, "Aggiungi"),
+    ]);
+  };
+  if (!navigator.geolocation) return manual("Il browser non fornisce la posizione: scrivi le coordinate.");
+  navigator.geolocation.getCurrentPosition(
+    (p) => put(p.coords.latitude, p.coords.longitude),
+    () => manual("Posizione non disponibile (permesso negato o frame senza accesso al GPS): scrivi le coordinate."),
+    { enableHighAccuracy: true, timeout: 12000 });
 }
 
 // ------------------------------------------------------------------------------------------
@@ -466,6 +532,7 @@ function renderDoc(container, markdown, interactive = false) {
       }
       case "img": return imageBlock(n, b.id);
       case "audio": return audioBlock(n, b.id);
+      case "geo": return placeBlock(b);
       default: return h("p", {}, MD.inline(b.text));
     }
   }));
@@ -542,6 +609,7 @@ function toolbar() {
     h("button", { title: "Checklist", onclick: kindOp((k) => (k === "check" ? "p" : "check")) }, "☑"),
     h("button", { title: "Inserisci immagine", onclick: () => pickFile("image/*", insertImage) }, "🖼"),
     recBtn,
+    h("button", { title: "Aggiungi posizione (mappa)", onclick: insertPlace }, "📍"),
     h("button", { title: "Allega file", onclick: () => pickFile("*/*", attachFile) }, "📎"));
   bar.querySelectorAll("button").forEach((b) => b.addEventListener("mousedown", keep));
   return bar;
@@ -589,7 +657,7 @@ function blockRow(b, i) {
   const ed = ui.editor;
   const n = ed.note;
   if (!isText(b)) {
-    const media = b.kind === "img" ? imageBlock(n, b.id) : b.kind === "audio" ? audioBlock(n, b.id) : inkBlock(n, b.id);
+    const media = b.kind === "img" ? imageBlock(n, b.id) : b.kind === "audio" ? audioBlock(n, b.id) : b.kind === "geo" ? placeBlock(b) : inkBlock(n, b.id);
     const move = (d) => () => {
       const j = i + d; if (j < 0 || j >= ed.blocks.length) return;
       [ed.blocks[i], ed.blocks[j]] = [ed.blocks[j], ed.blocks[i]]; markDirty(); renderBlocks();

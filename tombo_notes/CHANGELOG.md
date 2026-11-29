@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+- **Posizione**: pulsante 📍 nell'editor (GPS del browser, oppure coordinate a mano) e mappa col puntatore nella nota; clic = mappa grande.
+- **Disegni**: le icone audio e posizione dei fogli (.tink v3) si vedono e al clic parte l'audio o si apre la mappa.
+- Mappa OpenStreetMap: il server delle tessere vede la zona guardata. La stampa riporta la posizione come testo.
+
 ## 0.2.1
 - Corretto l'elenco delle cartelle nella barra laterale, che mostrava `[object HTMLDivElement]`.
 - Il campo della master password allo sblocco è compatibile con i gestori di password.

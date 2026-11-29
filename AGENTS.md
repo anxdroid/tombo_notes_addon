@@ -83,3 +83,5 @@ tempo reale via SignalR con merge a tre vie (porting di TextMerge.kt); presenza 
 - 2026-11-29 — Sblocco: `autocomplete="current-password"` sul campo della master password (il login lo aveva già).
 
 - 2026-11-29 — v0.2.1: la barra laterale mostrava `[object HTMLDivElement],` sotto "Cartelle" perché l'albero (array annidati) veniva passato a `replaceChildren`, che converte in stringa. Ora `tree()` restituisce un array piatto, usato con spread, e `h()` appiattisce in profondità.
+
+- 2026-11-29 — v0.3.0: `map.js` (mappa a tessere OSM), blocco `geo`, decoder `.tink` v3 con icone cliccabili, pulsante 📍; CSP `img-src` con tile.openstreetmap.org. Il web non crea disegni: le icone non si aggiungono dal web.
