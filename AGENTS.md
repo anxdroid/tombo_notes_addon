@@ -79,3 +79,5 @@ tempo reale via SignalR con merge a tre vie (porting di TextMerge.kt); presenza 
   "Trasmetti scheda" di Chrome sulla presentazione.
 - Verifica: sintassi dei moduli con Node. Prova visiva da fare su Home Assistant dopo l'aggiornamento: il server
   locale di prova non era raggiungibile da Chrome.
+
+- 2026-11-29 — Sblocco: `autocomplete="current-password"` sul campo della master password (il login lo aveva già).

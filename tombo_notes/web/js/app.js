@@ -395,7 +395,7 @@ function colorFor(s) {
 
 function renderGate() {
   const ed = ui.editor;
-  const pw = h("input", { type: "password", placeholder: "Master password", style: "padding:12px;border-radius:12px;border:1px solid var(--border);width:min(320px,100%)" });
+  const pw = h("input", { type: "password", autocomplete: "current-password", placeholder: "Master password", style: "padding:12px;border-radius:12px;border:1px solid var(--border);width:min(320px,100%)" });
   const err = h("div", { class: "error" });
   ed.body.replaceChildren(h("div", { class: "gate" }, h("div", { class: "big" }, "🔒"), h("h2", {}, ed.note.title), h("p", { class: "muted" }, "Nota bloccata"),
     h("form", { onsubmit: async (e) => {
