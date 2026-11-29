@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+- Corretto l'elenco delle cartelle nella barra laterale, che mostrava `[object HTMLDivElement]`.
+- Il campo della master password allo sblocco è compatibile con i gestori di password.
+
 ## 0.2.0
 - **Stampa o salva PDF** (menu ⋮ della nota): impaginazione A4 con titoli, checklist, foto con la scrittura a
   penna e disegni.
