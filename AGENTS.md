@@ -63,3 +63,19 @@ tempo reale via SignalR con merge a tre vie (porting di TextMerge.kt); presenza 
   (altezza attesa del foglio 750), foglio `annot-*.tink` salvato con altezza 1362, tratti tra y 206 e 697.
   Il web impostava l'overlay a `height:100%`, schiacciando 1362 in 750. Ora `renderTink(..., {logicalHeight})`
   usa 1000 × altezza/larghezza della foto e la stessa scala in verticale; l'overlay non è più stirato.
+
+## Stampa e trasmissione (0.2.0, 2026-11-29)
+- Regola del proprietario: **ogni funzione deve esistere su Android, iOS e web**.
+- `web/js/present.js`:
+  - `snapshot()` decifra i media e li converte in data URL. Le foto hanno l'annotazione fusa con la stessa scala
+    dell'app; i disegni sono ritagliati.
+  - `printNote()` usa `#print-root` con `@media print` (A4) e `window.print()`.
+  - `present()` impagina un palco 1920×1080 con le colonne CSS (colonna 1728 + spazio 192 = una schermata),
+    scalato per riempire lo schermo. Si sfoglia con tastiera, clic, scorrimento o pulsanti; c'è lo schermo intero.
+  - Secondo schermo: `window.open` di una finestra about:blank (stessa origine, contenuto scritto dall'opener)
+    posizionata con la Window Management API (`getScreenDetails`) quando consentita; nell'iframe di Home Assistant
+    di solito non lo è, quindi la finestra si trascina a mano.
+- Chromecast: nessun Cast SDK. Il ricevitore dovrebbe scaricare la nota in chiaro da un URL, contro l'E2E; si usa
+  "Trasmetti scheda" di Chrome sulla presentazione.
+- Verifica: sintassi dei moduli con Node. Prova visiva da fare su Home Assistant dopo l'aggiornamento: il server
+  locale di prova non era raggiungibile da Chrome.

@@ -5,6 +5,7 @@ import * as MD from "./markdown.js";
 import { decodeTink, renderTink } from "./tink.js";
 import { connectPush } from "./push.js";
 import { loadHistory, recordVersion, versionInks } from "./history.js";
+import { snapshot, printNote, present } from "./present.js";
 
 // ------------------------------------------------------------------------------------------
 // Helper DOM
@@ -805,6 +806,8 @@ function toggleMenu() {
     h("option", { value: "" }, "Nessuna cartella"), ...vault.folders.map((f) => h("option", { value: f.id, selected: f.id === n.folderId }, f.path)));
   ed.menuHost.replaceChildren(h("div", { class: "menu" },
     h("label", {}, "📁", folderSel),
+    h("button", { onclick: async () => { ed.menuHost.replaceChildren(); const note = (await ensureSaved()) || n; toast("Preparazione…"); present(await snapshot(note, readAttachment), toast); } }, "📺 Presenta e trasmetti"),
+    h("button", { onclick: async () => { ed.menuHost.replaceChildren(); const note = (await ensureSaved()) || n; toast("Preparazione della stampa…"); printNote(await snapshot(note, readAttachment)); } }, "🖨 Stampa o salva PDF"),
     n.id && h("button", { onclick: () => { ed.menuHost.replaceChildren(); openTimeMachine(); } }, "🕘 Time machine (versioni)"),
     n.id && h("button", { onclick: async () => { ed.menuHost.replaceChildren(); await saveNow(); await trash(n.id); toast("Spostata nel cestino"); closeEditor(); } }, "🗑 Sposta nel cestino")));
 }

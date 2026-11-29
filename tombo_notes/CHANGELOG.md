@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+- **Stampa o salva PDF** (menu ⋮ della nota): impaginazione A4 con titoli, checklist, foto con la scrittura a
+  penna e disegni.
+- **Presenta e trasmetti**: la nota viene impaginata in schermate 16:9, come nell'app. Si sfoglia con le frecce, lo
+  scorrimento o un clic, anche a schermo intero.
+  - **Secondo schermo**: finestra sulla TV o sul proiettore collegati come schermo esteso (HDMI, Miracast, AirPlay),
+    comandata dal computer.
+  - **Chromecast**: "Trasmetti scheda" di Chrome sulla presentazione a schermo intero. La nota resta cifrata fuori
+    dal browser e nessun URL in chiaro viene esposto in rete.
+
 ## 0.1.2
 - Corretta la sovrapposizione della scrittura a penna sulle foto: il foglio dell'annotazione salvato
   dall'app può essere più alto della foto (area visibile della tela, es. 1362 contro 750), e il web lo
